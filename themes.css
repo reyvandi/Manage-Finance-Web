@@ -20,16 +20,37 @@
    --accent-rgb    warna utama dalam format R, G, B (untuk efek glow)
    --accent-ink    warna teks DI ATAS tombol utama
    --accent-bg     latar lembut beraksen
-   --pos           pemasukan / angka positif (hijau)
-   --neg           pengeluaran / angka negatif (merah)
+   --pos           pemasukan / angka positif
+   --neg           pengeluaran / angka negatif
    --warn          peringatan (anggaran hampir habis)
    --hero          warna gradasi kartu saldo
    --nav-bg        latar menu bawah (boleh transparan)
    --scheme        dark atau light (warna bawaan kalender/scroll)
    ========================================================= */
 
-/* Tema bawaan */
-:root, [data-theme="malam"] {
+/* Tema bawaan — palet: #16115E, #3730AA, #FF653F, #FFC85C */
+:root, [data-theme="senja"] {
+  --theme-name: "Senja";
+  --scheme: dark;
+  --bg: #0E0B3B;
+  --card: #16115E;
+  --field: #120E4C;
+  --line: #2B2585;
+  --text: #F4F2FF;
+  --muted: #A9A4E0;
+  --placeholder: #6E68B5;
+  --accent: #FF653F;
+  --accent-rgb: 255, 101, 63;
+  --accent-ink: #16115E;
+  --accent-bg: #391E59;
+  --pos: #FFC85C;
+  --neg: #FF7A57;
+  --warn: #FFA24C;
+  --hero: #3730AA;
+  --nav-bg: rgba(14, 11, 59, 0.94);
+}
+
+[data-theme="malam"] {
   --theme-name: "Malam";
   --scheme: dark;
   --bg: #16191C;

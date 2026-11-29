@@ -1017,7 +1017,7 @@ function discoverThemes() {
   }
   return out;
 }
-const currentTheme = () => document.documentElement.getAttribute('data-theme') || 'malam';
+const currentTheme = () => document.documentElement.getAttribute('data-theme') || 'senja';
 function applyTheme(id) {
   document.documentElement.setAttribute('data-theme', id);
   try { localStorage.setItem(THEME_KEY, id); } catch (e) { /* abaikan */ }
