@@ -92,23 +92,23 @@
   --nav-bg: rgba(255, 255, 255, 0.94);
 }
 
-[data-theme="ocean"] {
-  --theme-name: "Ocean";
-  --scheme: dark;
-  --bg: #0B132B;
-  --card: #1C2541;
-  --field: #141D38;
-  --line: #2C3D5C;
-  --text: #EEF3F8;
-  --muted: #9DB0C9;
-  --placeholder: #61739A;
-  --accent: #5BC0BE;
-  --accent-rgb: 91, 192, 190;
-  --accent-ink: #0B132B;
-  --accent-bg: #203A50;
-  --pos: #63D69B;
-  --neg: #FF7A7A;
-  --warn: #F2C14E;
-  --hero: #24456A;
-  --nav-bg: rgba(11, 19, 43, 0.94);
+[data-theme="sakura"] {
+  --theme-name: "Sakura";
+  --scheme: light;
+  --bg: #FFF5F8;
+  --card: #FFFFFF;
+  --field: #FFF0F5;
+  --line: #F5CADB;
+  --text: #2B1220;
+  --muted: #8A5A70;
+  --placeholder: #C493A9;
+  --accent: #D6336C;
+  --accent-rgb: 214, 51, 108;
+  --accent-ink: #FFFFFF;
+  --accent-bg: #FDE2EC;
+  --pos: #1A8754;
+  --neg: #D14343;
+  --warn: #B26A00;
+  --hero: #FFD6E5;
+  --nav-bg: rgba(255, 255, 255, 0.94);
 }
