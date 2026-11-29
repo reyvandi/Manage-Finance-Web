@@ -672,6 +672,7 @@ function openTxForm({ tx = null, type = null } = {}) {
       ${modalHead(tx ? 'Ubah transaksi' : 'Catat transaksi')}
       <form id="tx-form" class="stack" novalidate style="gap:14px">
         <div class="seg">
+          ${tx ? '' : scanButton(f)}
           ${['out', 'in', 'transfer'].map((v) => `<button type="button" class="${f.type === v ? 'on ' + v : ''}" data-ftype="${v}">${TYPE_LABEL[v]}</button>`).join('')}
         </div>
         <label class="label">Nominal
@@ -703,6 +704,7 @@ function openTxForm({ tx = null, type = null } = {}) {
     (b) => {
       const amt = $('#f-amount', b);
       amt.addEventListener('input', () => { f.amount = formatInput(amt.value); });
+      bindScan(b, f, draw);
       $('#f-note', b).addEventListener('input', (e) => { f.note = e.target.value; });
       $('#f-date', b).addEventListener('change', (e) => { if (e.target.value) { f.date = e.target.value; draw(); } });
       // listener dipasang di form (bukan modal) supaya tidak menumpuk tiap kali digambar ulang
@@ -1126,4 +1128,136 @@ if (firstRun) { save(); migrateOld(); }
 /* PWA: bisa dipasang di layar utama & dibuka offline */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+
+/* ---------- 11. SCAN BUKTI PEMBAYARAN (OCR di HP, tanpa server) ----------
+   Membaca screenshot bukti bayar (e-wallet / m-banking) dengan Tesseract.js.
+   Gambar tidak dikirim ke mana pun; library dimuat hanya saat tombol Scan ditekan. */
+const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+let tessLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tessLoading) {
+    tessLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = TESS_URL;
+      s.onload = () => resolve(window.Tesseract);
+      s.onerror = () => { tessLoading = null; reject(new Error('gagal memuat')); };
+      document.head.appendChild(s);
+    });
+  }
+  return tessLoading;
+}
+
+const MONTHS = {
+  jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, ags: 8, agt: 8, aug: 8,
+  sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12
+};
+// "35.000" / "35,000.00" / "15000,00" → 35000 / 35000 / 15000
+function toAmount(s) {
+  s = s.replace(/\s/g, '');
+  if (/[.,]\d{2}$/.test(s) && (/\d[.,]\d{3}/.test(s.slice(0, -3)) || /^\d+[.,]\d{2}$/.test(s))) s = s.slice(0, -3);
+  return +s.replace(/\D/g, '') || 0;
+}
+function parseReceipt(text) {
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const low = lines.map((l) => l.toLowerCase());
+  const t = low.join('\n');
+  const AMT = /(?:rp|idr)\s*[.:]?\s*(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)/gi;
+  const NUM = /(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?)/g;
+  const SKIP = /saldo|sisa|biaya|admin|fee|poin|point|cashback|diskon|potongan|limit|promo/;
+  const KEY = /total|jumlah|nominal|dibayar|pembayaran|bayar|amount|nilai|transfer/;
+  const found = (line, re) => [...line.matchAll(re)].map((m) => toAmount(m[1])).filter((n) => n >= 100 && n < 1e11);
+  const inLine = (i) => (lines[i] && !SKIP.test(low[i]) ? found(lines[i], AMT).concat(found(lines[i], NUM)) : []);
+
+  // 1) nominal di baris berkata kunci (Total, Jumlah, Nominal…) atau baris sesudahnya
+  let amount = 0;
+  for (let i = 0; i < lines.length && !amount; i++) {
+    if (!KEY.test(low[i]) || SKIP.test(low[i])) continue;
+    const c = inLine(i).length ? inLine(i) : inLine(i + 1);
+    if (c.length) amount = Math.max(...c);
+  }
+  // 2) kalau tidak ada: nominal "Rp…" yang paling sering muncul (selain saldo/biaya)
+  if (!amount) {
+    const all = [];
+    lines.forEach((l, i) => { if (!SKIP.test(low[i])) all.push(...found(l, AMT)); });
+    if (all.length) {
+      const count = {};
+      all.forEach((n) => { count[n] = (count[n] || 0) + 1; });
+      amount = all.sort((a, b) => (count[b] - count[a]) || (b - a))[0];
+    }
+  }
+
+  // tanggal: "28 Nov 2026", "28 November 2026", "28/11/2026", "2026-11-28"
+  const valid = (y, m, d) => {
+    y = +y; m = +m; d = +d;
+    if (y < 100) y += 2000;
+    if (!m || m > 12 || !d || d > 31 || y < 2000) return '';
+    const s = `${y}-${pad(m)}-${pad(d)}`;
+    return s <= today() ? s : '';
+  };
+  let date = '';
+  for (const m of t.matchAll(/(\d{1,2})[\s\-.]*(jan|feb|mar|apr|mei|may|jun|jul|agu|ags|agt|aug|sep|okt|oct|nov|des|dec)[a-z]*\.?[\s\-.,]*(\d{4}|\d{2})\b/g)) {
+    const mo = MONTHS[m[2].slice(0, 3)];
+    if (mo && (date = valid(m[3], mo, m[1]))) break;
+  }
+  if (!date) { const m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) date = valid(m[1], m[2], m[3]); }
+  if (!date) { const m = t.match(/(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4}|\d{2})\b/); if (m) date = valid(m[3], m[2], m[1]); }
+
+  // penerima / merchant
+  let merchant = '';
+  const clean = (s) => s.replace(/[|*_~•]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const okName = (s) => s && s.length >= 2 && s.replace(/\D/g, '').length < s.length / 2 && !/rp\s*\d/i.test(s);
+  for (let i = 0; i < lines.length && !merchant; i++) {
+    const a = lines[i].match(/^(?:nama penerima|penerima|kepada|ke|merchant|nama merchant|nama toko|toko|tujuan|outlet|bayar ke|dibayar ke|paid to|pay to|recipient)\b\s*:?\s*(.*)$/i);
+    const b = lines[i].match(/(?:pembayaran|bayar|transfer|kirim(?: uang)?)\s+(?:ke|kepada)\s*:?\s*(.*)$/i);
+    const m = a || b;
+    if (!m) continue;
+    const cand = clean(m[1] || '') || clean(lines[i + 1] || '');
+    if (okName(cand)) merchant = cand.slice(0, 40);
+  }
+
+  const type = /(diterima|uang masuk|dana masuk|menerima|transfer masuk)/.test(t) ? 'in' : 'out';
+  return { amount, date, merchant, type };
+}
+
+function scanButton(f) {
+  return `<button type="button" class="btn scan-btn" data-scan ${f._scanning ? 'disabled' : ''}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg>
+      <span data-scan-label>${f._scanning ? 'Membaca bukti…' : 'Scan bukti pembayaran'}</span>
+    </button>
+    <input type="file" accept="image/*" data-scan-file hidden>`;
+}
+function bindScan(b, f, draw) {
+  const btn = $('[data-scan]', b);
+  const input = $('[data-scan-file]', b);
+  if (!btn || !input) return;
+  btn.onclick = () => input.click();
+  input.onchange = async () => {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const label = (txt) => { const l = $('[data-scan-label]'); if (l) l.textContent = txt; };
+    f._scanning = true;
+    draw();
+    label('Menyiapkan pembaca…');
+    try {
+      const T = await loadTesseract();
+      const { data } = await T.recognize(file, 'ind+eng', {
+        logger: (m) => { if (m.status === 'recognizing text') label(`Membaca bukti… ${Math.round(m.progress * 100)}%`); }
+      });
+      const r = parseReceipt(data.text || '');
+      f._scanning = false;
+      if (r.amount) f.amount = formatInput(r.amount);
+      if (r.date) f.date = r.date;
+      if (f.type !== 'transfer') f.type = r.type;
+      if (r.merchant && !f.note.trim()) f.note = r.merchant;
+      if ($('#tx-form')) draw();
+      toast(r.amount ? `Terbaca ${rp(r.amount)}${r.date ? ' · ' + dateLabel(r.date) : ''}. Cek lagi sebelum simpan.` : 'Nominal tidak terbaca, isi manual ya.');
+    } catch (e) {
+      f._scanning = false;
+      if ($('#tx-form')) draw();
+      toast(navigator.onLine ? 'Gagal membaca gambar. Coba screenshot yang lebih jelas.' : 'Scan pertama kali butuh internet.');
+    }
+  };
 }

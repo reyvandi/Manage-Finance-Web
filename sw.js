@@ -1,6 +1,6 @@
 // Service worker Rey Finance: cache file aplikasi supaya bisa dibuka offline.
 // Naikkan nomor versi di bawah setiap kali kamu mengubah file, supaya HP mengambil versi baru.
-const CACHE = 'rey-finance-v3';
+const CACHE = 'rey-finance-v4';
 const ASSETS = [
   './',
   './index.html',
