@@ -672,9 +672,10 @@ function openTxForm({ tx = null, type = null } = {}) {
       ${modalHead(tx ? 'Ubah transaksi' : 'Catat transaksi')}
       <form id="tx-form" class="stack" novalidate style="gap:14px">
         <div class="seg">
-          ${tx ? '' : scanButton(f)}
           ${['out', 'in', 'transfer'].map((v) => `<button type="button" class="${f.type === v ? 'on ' + v : ''}" data-ftype="${v}">${TYPE_LABEL[v]}</button>`).join('')}
         </div>
+        ${tx ? '' : scanButton(f)}
+        <label class="label">Nominal
         <label class="label">Nominal
           <span class="amount-wrap"><span class="prefix">Rp</span><input class="input amount" id="f-amount" inputmode="numeric" data-amount placeholder="0" value="${esc(f.amount)}" autocomplete="off"></span>
         </label>
