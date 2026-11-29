@@ -1,0 +1,93 @@
+/* =========================================================
+   Rey Finance — TEMA WARNA
+   ---------------------------------------------------------
+   Cara menambah tema baru:
+   1. Salin satu blok tema (dari [data-theme=...] sampai } ).
+   2. Ganti id di [data-theme="..."] (huruf kecil, tanpa spasi).
+   3. Ganti --theme-name (nama yang tampil di aplikasi).
+   4. Ganti kode warnanya. Simpan: tema otomatis muncul di
+      Menu → Tema.
+
+   Arti setiap warna:
+   --bg            latar halaman
+   --card          latar kartu
+   --field         latar kolom isian
+   --line          garis tepi
+   --text          teks utama
+   --muted         teks abu-abu (label, keterangan)
+   --placeholder   teks contoh di kolom isian
+   --accent        warna utama (tombol utama, tombol + Catat, menu aktif)
+   --accent-rgb    warna utama dalam format R, G, B (untuk efek glow)
+   --accent-ink    warna teks DI ATAS tombol utama
+   --accent-bg     latar lembut beraksen
+   --pos           pemasukan / angka positif (hijau)
+   --neg           pengeluaran / angka negatif (merah)
+   --warn          peringatan (anggaran hampir habis)
+   --hero          warna gradasi kartu saldo
+   --nav-bg        latar menu bawah (boleh transparan)
+   --scheme        dark atau light (warna bawaan kalender/scroll)
+   ========================================================= */
+
+/* Tema bawaan */
+:root, [data-theme="malam"] {
+  --theme-name: "Malam";
+  --scheme: dark;
+  --bg: #16191C;
+  --card: #1F2327;
+  --field: #191C20;
+  --line: #343A40;
+  --text: #EEF1F3;
+  --muted: #9BA6AF;
+  --placeholder: #66717A;
+  --accent: #FF5145;
+  --accent-rgb: 255, 81, 69;
+  --accent-ink: #16191C;
+  --accent-bg: #3A2224;
+  --pos: #41C98A;
+  --neg: #FF6B60;
+  --warn: #F2B544;
+  --hero: #2A2F34;
+  --nav-bg: rgba(22, 25, 28, 0.94);
+}
+
+[data-theme="terang"] {
+  --theme-name: "Terang";
+  --scheme: light;
+  --bg: #E9EDF0;
+  --card: #FFFFFF;
+  --field: #F4F6F8;
+  --line: #C9D0D6;
+  --text: #0D0F11;
+  --muted: #56616B;
+  --placeholder: #8C969F;
+  --accent: #D81F15;
+  --accent-rgb: 216, 31, 21;
+  --accent-ink: #FFFFFF;
+  --accent-bg: #FBE3E1;
+  --pos: #0B6E45;
+  --neg: #C21B12;
+  --warn: #A86B00;
+  --hero: #D5DBE0;
+  --nav-bg: rgba(255, 255, 255, 0.94);
+}
+
+[data-theme="ocean"] {
+  --theme-name: "Ocean";
+  --scheme: dark;
+  --bg: #0B132B;
+  --card: #1C2541;
+  --field: #141D38;
+  --line: #2C3D5C;
+  --text: #EEF3F8;
+  --muted: #9DB0C9;
+  --placeholder: #61739A;
+  --accent: #5BC0BE;
+  --accent-rgb: 91, 192, 190;
+  --accent-ink: #0B132B;
+  --accent-bg: #203A50;
+  --pos: #63D69B;
+  --neg: #FF7A7A;
+  --warn: #F2C14E;
+  --hero: #24456A;
+  --nav-bg: rgba(11, 19, 43, 0.94);
+}

@@ -1,54 +1,41 @@
 # Rey Finance
 
-Aplikasi pencatatan keuangan pribadi. Gratis, tanpa backend, tanpa login. Semua data tersimpan di browser perangkat sendiri (IndexedDB via Dexie.js) dan bisa dipakai offline (PWA).
-
-## Fitur
-
-**Inti (selalu aktif)**
-- Ringkasan: total saldo, pemasukan/pengeluaran bulan berjalan, selisih, grafik 6 bulan, pengeluaran per kategori, transaksi terbaru
-- Transaksi: tambah, edit, hapus, cari, filter (bulan/semua, jenis, kategori), urut terbaru/terlama
-- Dompet: banyak dompet + saldo awal, transfer antar-dompet (tidak dihitung pemasukan/pengeluaran)
-- Kategori: bisa ditambah, diubah, dihapus (di Pengaturan)
-- Backup JSON, impor JSON (gabung atau ganti), ekspor CSV untuk Excel, pengingat backup tiap 2 minggu
-
-**Opsional (nyalakan di Pengaturan → Fitur tambahan)**
-- Anggaran: batas bulanan per kategori, peringatan di 80% dan saat lewat batas
-- Tabungan: target, tenggat, setor/ambil, progres
-
-## Jalankan di komputer
-
-```bash
-npm install
-npm run dev
-```
-
-Buka http://localhost:5173
-
-## Deploy ke Vercel
-
-1. Upload folder ini ke repo GitHub (folder `node_modules` dan `dist` tidak perlu).
-2. Di Vercel: **Add New → Project** → pilih repo.
-3. Framework Preset: **Vite** (terdeteksi otomatis). Build command `npm run build`, output `dist`.
-4. Deploy.
-
-Atau lewat CLI: `npm i -g vercel` lalu `vercel` di folder ini.
+Pencatatan keuangan pribadi. Tanpa server, tanpa login, tanpa install apa pun.
+Data tersimpan di browser perangkat sendiri dan bisa dibuka offline.
 
 ## Struktur
 
 ```
-src/
-├── App.jsx                 # routing (hash) + state bulan aktif
-├── db/database.js          # skema Dexie / IndexedDB + data awal
-├── hooks/useData.js        # baca semua tabel secara live
-├── services/
-│   ├── financeService.js   # hitung saldo, ringkasan, per kategori
-│   └── backupService.js    # export/import JSON, export CSV, reset
-├── components/             # Header, Modal, TransactionForm, dll
-└── pages/                  # Dashboard, Transactions, Wallets, Budgets, Savings, Settings
+rey-finance/
+├── index.html     → kerangka halaman (bar atas, menu bawah)
+├── themes.css     → SEMUA WARNA & tema (edit di sini untuk ganti warna)
+├── style.css      → ukuran, jarak, bentuk tampilan
+├── app.js         → fitur & logika (halaman, form, backup)
+├── sw.js          → supaya bisa dibuka offline
+├── manifest.json  → supaya bisa dipasang di layar utama HP
+├── vercel.json    → pengaturan Vercel
+└── icons/         → ikon aplikasi
 ```
 
-## Catatan penting
+## Cara edit
 
-- Data **hanya ada di browser tempat kamu mencatat**. Ganti HP/browser = impor file backup JSON.
-- Menghapus data situs / cache browser akan menghapus data. Rutin backup.
-- Transfer antar-dompet disimpan sebagai transaksi bertipe `transfer`, jadi saldo tidak dihitung ganda.
+- **Ganti warna / tambah tema** → `themes.css`. Salin satu blok tema, ganti nama dan warnanya.
+- **Ganti kategori bawaan** → `app.js`, cari `DEFAULT_IN` dan `DEFAULT_OUT` (berlaku untuk pengguna baru).
+- **Ubah teks halaman** → `app.js`, cari nama halamannya: `pageHome`, `pageTransactions`, `pageWallets`, `pageMenu`, `pageBudgets`, `pageSavings`, `pageCategories`, `pageData`.
+- Setelah mengubah file, naikkan versi `CACHE` di `sw.js` (misalnya `rey-finance-v3`) supaya HP mengambil versi baru.
+
+## Cek di laptop
+
+Buka `index.html` dengan Live Server (VS Code → klik kanan → Open with Live Server).
+
+## Deploy ke Vercel
+
+- Framework Preset: **Other**
+- Build Command, Output Directory, Install Command: **kosongkan**
+- Root Directory: folder tempat `index.html` berada
+
+## Catatan data
+
+- Data hanya ada di browser tempat kamu mencatat. Pindah HP/browser → Menu → Backup & data → Ekspor, lalu Impor di tempat baru.
+- File backup versi lama (React) tetap bisa diimpor.
+- Kalau dibuka di alamat web yang sama dengan versi lama, data lama otomatis dipindahkan saat pertama kali dibuka.
