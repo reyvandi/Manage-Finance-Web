@@ -353,3 +353,13 @@ select.input {
 /* ---------- scan bukti pembayaran ---------- */
 .scan-btn { width: 100%; border-style: dashed; color: var(--accent); background: transparent; }
 .scan-btn:disabled { opacity: .75; cursor: progress; }
+
+/* ---------- HP: bar atas & menu bawah selalu diam, yang di-scroll hanya isi ---------- */
+@media (max-width: 899px) {
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+  .topbar { position: relative; flex-shrink: 0; }
+  main { flex: 1; width: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; padding-bottom: 24px; }
+  .nav { position: relative; flex-shrink: 0; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}

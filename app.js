@@ -1118,7 +1118,7 @@ $('#import-file').addEventListener('change', (e) => {
   e.target.value = '';
 });
 
-window.addEventListener('hashchange', () => { closeModal(); render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { closeModal(); render(); window.scrollTo(0, 0); $('#view').scrollTo(0, 0); });
 
 // minta browser supaya data tidak dihapus otomatis (kalau didukung)
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* abaikan */ }
