@@ -123,7 +123,8 @@ function normalize(raw) {
     budgets: (d.budgets || []).filter((b) => b && typeof b.category === 'string').map((b) => ({ category: b.category, amount: +b.amount || 0 })),
     savings_goals: (d.savings_goals || []).filter(isObj).map((g) => ({ id: g.id, name: String(g.name || 'Target'), target: +g.target || 0, deadline: okDate(g.deadline) ? g.deadline : '' })),
     savings_logs: (d.savings_logs || []).filter(isObj).map((l) => ({ id: l.id, goal: String(l.goal || ''), date: okDate(l.date) ? l.date : today(), amount: +l.amount || 0 })),
-    settings: { budget: !!settings.budget, savings: !!settings.savings, lastBackup: settings.lastBackup || null }
+    debts: normalizeDebts(d.debts),
+    settings: { budget: !!settings.budget, savings: !!settings.savings, debts: !!settings.debts, lastBackup: settings.lastBackup || null }
   };
 }
 
@@ -261,6 +262,7 @@ const ROUTES = {
   menu: { title: 'Menu', render: pageMenu },
   anggaran: { title: 'Anggaran', month: true, back: 'menu', feature: 'budget', render: pageBudgets },
   tabungan: { title: 'Tabungan', back: 'menu', feature: 'savings', render: pageSavings },
+  utang: { title: 'Utang & piutang', back: 'menu', feature: 'debts', render: pageDebts, after: bindDebts },
   kategori: { title: 'Kategori', back: 'menu', render: pageCategories },
   data: { title: 'Backup & data', back: 'menu', render: pageData }
 };
@@ -433,6 +435,7 @@ function pageHome() {
 
       ${budgetCard}
       ${savingsCard}
+      ${db.settings.debts ? debtCard() : ''}
 
       <section class="card">
         <div class="card-head"><h2>Transaksi terbaru</h2><a class="btn sm ghost" href="#transaksi">Semua</a></div>
@@ -540,6 +543,7 @@ function pageMenu() {
     <section class="card menu-list">
       ${db.settings.budget ? item('anggaran', ICON.budget, 'Anggaran', 'Batas pengeluaran bulanan per kategori') : ''}
       ${db.settings.savings ? item('tabungan', ICON.savings, 'Tabungan', 'Target, setoran, dan progres') : ''}
+      ${db.settings.debts ? item('utang', ICON.tag, 'Utang & piutang', 'Siapa utang ke siapa, cicilan, pengingat') : ''}
       ${item('kategori', ICON.tag, 'Kategori', 'Tambah, ubah, atau hapus kategori')}
       ${item('data', ICON.data, 'Backup & data', 'Ekspor, impor, CSV, hapus data')}
       ${item('theme', ICON.palette, 'Tema', 'Ganti warna tampilan', true)}
@@ -548,6 +552,7 @@ function pageMenu() {
     <section class="card menu-list">
       ${sw('budget', 'Anggaran', 'Batas bulanan per kategori + peringatan')}
       ${sw('savings', 'Tabungan', 'Target, tenggat, setor/ambil, progres')}
+      ${sw('debts', 'Catatan utang', 'Piutang & utang ke teman, cicilan, pengingat WA')}
     </section>
     <p class="section-note">Semua data tersimpan di perangkat ini, tanpa server dan tanpa login. Rutin backup dari menu Backup &amp; data.</p>`;
 }
@@ -675,7 +680,6 @@ function openTxForm({ tx = null, type = null } = {}) {
           ${['out', 'in', 'transfer'].map((v) => `<button type="button" class="${f.type === v ? 'on ' + v : ''}" data-ftype="${v}">${TYPE_LABEL[v]}</button>`).join('')}
         </div>
         ${tx ? '' : scanButton(f)}
-        <label class="label">Nominal
         <label class="label">Nominal
           <span class="amount-wrap"><span class="prefix">Rp</span><input class="input amount" id="f-amount" inputmode="numeric" data-amount placeholder="0" value="${esc(f.amount)}" autocomplete="off"></span>
         </label>
@@ -930,8 +934,8 @@ function exportJSON() {
   // format sama dengan Rey Finance versi lama, jadi backup lama & baru saling cocok
   const data = {
     transactions: db.transactions, categories: db.categories, wallets: db.wallets, budgets: db.budgets,
-    savings_goals: db.savings_goals, savings_logs: db.savings_logs,
-    settings: [{ key: 'budget', value: db.settings.budget }, { key: 'savings', value: db.settings.savings }, { key: 'lastBackup', value: Date.now() }]
+    savings_goals: db.savings_goals, savings_logs: db.savings_logs, debts: db.debts || [],
+    settings: [{ key: 'budget', value: db.settings.budget }, { key: 'savings', value: db.settings.savings }, { key: 'debts', value: !!db.settings.debts }, { key: 'lastBackup', value: Date.now() }]
   };
   download(`rey-finance-backup-${today()}.json`, JSON.stringify({ app: 'rey-finance', version: 2, exported: new Date().toISOString(), data }, null, 1), 'application/json');
   db.settings.lastBackup = Date.now();
@@ -979,7 +983,8 @@ function importFile(file) {
           const have = new Set(db[key].map((x) => x[idField]));
           data[key].forEach((row) => { if (!have.has(row[idField])) { db[key].push(row); if (key === 'transactions') added++; } });
         };
-        ['transactions', 'categories', 'wallets', 'savings_goals', 'savings_logs'].forEach((k) => addMissing(k));
+        db.debts = db.debts || [];
+        ['transactions', 'categories', 'wallets', 'savings_goals', 'savings_logs', 'debts'].forEach((k) => addMissing(k));
         addMissing('budgets', 'category');
         save(); closeModal(); render();
         toast(`${added} transaksi baru ditambahkan`);
@@ -1091,7 +1096,7 @@ document.addEventListener('change', (e) => {
   db.settings[key] = e.target.checked;
   save();
   render();
-  toast(`${key === 'budget' ? 'Anggaran' : 'Tabungan'} ${e.target.checked ? 'dinyalakan' : 'dimatikan'}`);
+  toast(`${{ budget: 'Anggaran', savings: 'Tabungan', debts: 'Catatan utang' }[key] || 'Fitur'} ${e.target.checked ? 'dinyalakan' : 'dimatikan'}`);
 });
 
 // format nominal otomatis (1000000 → 1.000.000) di semua kolom uang
@@ -1261,4 +1266,202 @@ function bindScan(b, f, draw) {
       toast(navigator.onLine ? 'Gagal membaca gambar. Coba screenshot yang lebih jelas.' : 'Scan pertama kali butuh internet.');
     }
   };
+}
+
+/* ---------- 12. CATATAN UTANG & PIUTANG ----------
+   Piutang = teman utang ke kamu. Utangku = kamu utang ke orang.
+   Bisa dicicil, ada jatuh tempo, dan tombol "Ingatkan via WA". */
+function normalizeDebts(list) {
+  if (!Array.isArray(list)) return [];
+  const okDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  return list.filter((x) => x && typeof x.id === 'string').map((x) => ({
+    id: x.id,
+    kind: x.kind === 'borrowed' ? 'borrowed' : 'lent',
+    person: String(x.person || 'Tanpa nama'),
+    amount: Math.abs(+x.amount || 0),
+    date: okDate(x.date) ? x.date : today(),
+    due: okDate(x.due) ? x.due : '',
+    note: String(x.note || ''),
+    payments: Array.isArray(x.payments)
+      ? x.payments.filter((p) => p && p.id).map((p) => ({ id: String(p.id), date: okDate(p.date) ? p.date : today(), amount: Math.abs(+p.amount || 0) }))
+      : [],
+    createdAt: +x.createdAt || Date.now()
+  }));
+}
+function debtPaid(d) { return d.payments.reduce((a, p) => a + p.amount, 0); }
+function debtLeft(d) { return Math.max(0, d.amount - debtPaid(d)); }
+function debtTotals() {
+  let lent = 0, borrowed = 0;
+  (db.debts || []).forEach((d) => { if (d.kind === 'lent') lent += debtLeft(d); else borrowed += debtLeft(d); });
+  return { lent, borrowed };
+}
+function debtTiles() {
+  const { lent, borrowed } = debtTotals();
+  return `<div class="tiles">
+      <div class="tile"><span class="k">Orang utang ke kamu</span><span class="v num pos">${rp(lent)}</span></div>
+      <div class="tile"><span class="k">Kamu utang</span><span class="v num neg">${rp(borrowed)}</span></div>
+    </div>`;
+}
+// kartu kecil di Ringkasan
+function debtCard() {
+  return `<section class="card">
+      <div class="card-head"><h2>Utang & piutang</h2><a class="btn sm ghost" href="#utang">Lihat</a></div>
+      ${debtTiles()}
+    </section>`;
+}
+function debtWaLink(d) {
+  const text = `Halo ${d.person}, mau ngingetin soal utang ${rp(debtLeft(d))}${d.note ? ` (${d.note})` : ''} ya. Makasih!`;
+  return 'https://wa.me/?text=' + encodeURIComponent(text);
+}
+function debtItem(d) {
+  const paid = debtPaid(d), left = debtLeft(d);
+  const p = d.amount ? Math.min(100, (paid / d.amount) * 100) : 0;
+  let status = '<span class="xs muted">Tanpa jatuh tempo</span>';
+  if (!left) status = '<span class="xs pos"><b>Lunas</b></span>';
+  else if (d.due && d.due < today()) status = `<span class="xs neg"><b>Lewat jatuh tempo</b> · ${dateLabel(d.due)}</span>`;
+  else if (d.due) status = `<span class="xs muted">Jatuh tempo ${dateLabel(d.due)} ${d.due.slice(0, 4)}</span>`;
+  return `<section class="card ${left ? '' : 'debt-done'}">
+      <div class="card-head"><h2>${esc(d.person)}</h2><button class="btn sm" data-debt-edit="${esc(d.id)}">Ubah</button></div>
+      <div class="debt-amt num ${left ? (d.kind === 'lent' ? 'pos' : 'neg') : 'muted'}">${rp(left)}</div>
+      <span class="sm muted">dari ${rp(d.amount)} · ${dateLabel(d.date)}${d.note ? ' · ' + esc(d.note) : ''}</span>
+      <div class="track"><span style="width:${p.toFixed(1)}%;background:var(--pos)"></span></div>
+      ${status}
+      ${left ? `<div class="btn-row">
+        <button class="btn sm" data-debt-pay="${esc(d.id)}">${d.kind === 'lent' ? 'Terima bayaran' : 'Bayar'}</button>
+        ${d.kind === 'lent' ? `<a class="btn sm" href="${debtWaLink(d)}" target="_blank" rel="noopener">Ingatkan via WA</a>` : ''}
+      </div>` : ''}
+      ${d.payments.length ? `<div>${[...d.payments].sort((a, b) => b.date.localeCompare(a.date)).map((pm) => `
+        <div class="goal-log"><span class="d">${dateLabel(pm.date)}</span><span class="spacer">${d.kind === 'lent' ? 'Diterima' : 'Dibayar'}</span>
+          <b class="num">${rp(pm.amount)}</b>
+          <button class="icon-btn plain" data-debt-delpay="${esc(d.id)}:${esc(pm.id)}" aria-label="Hapus pembayaran">${ICON.x}</button></div>`).join('')}</div>` : ''}
+    </section>`;
+}
+function pageDebts() {
+  const tab = pageDebts.tab || 'lent';
+  const list = (db.debts || []).filter((d) => d.kind === tab)
+    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || b.createdAt - a.createdAt);
+  const active = list.filter((d) => debtLeft(d));
+  const done = list.filter((d) => !debtLeft(d));
+  return `
+    ${debtTiles()}
+    <div class="seg">
+      <button class="${tab === 'lent' ? 'on in' : ''}" data-debt-tab="lent">Piutang</button>
+      <button class="${tab === 'borrowed' ? 'on out' : ''}" data-debt-tab="borrowed">Utangku</button>
+    </div>
+    <button class="btn primary block" data-debt-new>+ Catat ${tab === 'lent' ? 'piutang' : 'utang'}</button>
+    ${active.length ? `<div class="desk-grid">${active.map(debtItem).join('')}</div>`
+      : `<section class="card"><div class="empty-text">${tab === 'lent' ? 'Belum ada yang utang ke kamu.' : 'Kamu tidak punya utang. Mantap!'}</div></section>`}
+    ${done.length ? `<div class="card-label" style="padding:4px 2px 0">Sudah lunas</div><div class="desk-grid">${done.map(debtItem).join('')}</div>` : ''}
+    <p class="section-note">Catatan utang terpisah dari saldo dompet. Kalau uangnya benar-benar keluar/masuk dompet, catat juga sebagai transaksi.</p>`;
+}
+function bindDebts() {
+  $('#view').onclick = (e) => {
+    const t = e.target.closest('[data-debt-tab], [data-debt-new], [data-debt-edit], [data-debt-pay], [data-debt-delpay]');
+    if (!t) return;
+    const find = (id) => (db.debts || []).find((x) => x.id === id);
+    const ds = t.dataset;
+    if (ds.debtTab) { pageDebts.tab = ds.debtTab; render(); }
+    else if (t.hasAttribute('data-debt-new')) openDebtForm(null, pageDebts.tab || 'lent');
+    else if (ds.debtEdit) openDebtForm(find(ds.debtEdit));
+    else if (ds.debtPay) openDebtPayForm(find(ds.debtPay));
+    else if (ds.debtDelpay) {
+      const [did, pid] = ds.debtDelpay.split(':');
+      confirmBox('Hapus pembayaran?', 'Catatan pembayaran ini akan dihapus.').then((ok) => {
+        if (!ok) return;
+        const d = find(did);
+        if (d) d.payments = d.payments.filter((p) => p.id !== pid);
+        save(); render();
+      });
+    }
+  };
+}
+function openDebtForm(d = null, kind = 'lent') {
+  let k = d ? d.kind : kind;
+  const names = [...new Set((db.debts || []).map((x) => x.person))];
+  openModal(`
+    ${modalHead(d ? 'Ubah catatan utang' : 'Catat utang')}
+    <form id="d-form" class="stack" novalidate>
+      <div class="seg" id="d-kind">
+        <button type="button" class="${k === 'lent' ? 'on in' : ''}" data-k="lent">Teman utang ke aku</button>
+        <button type="button" class="${k === 'borrowed' ? 'on out' : ''}" data-k="borrowed">Aku utang</button>
+      </div>
+      <label class="label">Nama orang<input class="input" id="d-person" maxlength="40" list="d-names" placeholder="mis. Andi" value="${esc(d ? d.person : '')}"></label>
+      <datalist id="d-names">${names.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      <label class="label">Nominal
+        <span class="amount-wrap"><span class="prefix">Rp</span><input class="input amount" id="d-amount" inputmode="numeric" data-amount placeholder="0" value="${d ? formatInput(d.amount) : ''}"></span>
+      </label>
+      <div class="grid2">
+        <label class="label">Tanggal<input type="date" class="input" id="d-date" value="${esc(d ? d.date : today())}"></label>
+        <label class="label">Jatuh tempo (opsional)<input type="date" class="input" id="d-due" value="${esc(d ? d.due : '')}"></label>
+      </div>
+      <label class="label">Keterangan<input class="input" id="d-note" maxlength="80" placeholder="mis. Patungan makan, pinjam buat bensin" value="${esc(d ? d.note : '')}"></label>
+      <p class="form-error" id="d-error" hidden></p>
+      <div class="form-actions">
+        ${d ? '<button type="button" class="btn danger" data-a="delete">Hapus</button>' : ''}
+        <button type="submit" class="btn primary big">Simpan</button>
+      </div>
+    </form>`,
+  (b) => {
+    const err = (m) => { const e = $('#d-error', b); e.textContent = m; e.hidden = false; };
+    $('[data-close]', b).onclick = closeModal;
+    if (!d) setTimeout(() => $('#d-person', b).focus(), 60);
+    $('#d-kind', b).addEventListener('click', (e) => {
+      const t = e.target.closest('[data-k]');
+      if (!t) return;
+      k = t.dataset.k;
+      $$('[data-k]', b).forEach((x) => { x.className = x === t ? `on ${k === 'lent' ? 'in' : 'out'}` : ''; });
+    });
+    $('#d-form', b).addEventListener('submit', (e) => {
+      e.preventDefault();
+      const person = $('#d-person', b).value.trim();
+      const amount = digits($('#d-amount', b).value);
+      if (!person) return err('Isi nama orangnya dulu.');
+      if (!amount) return err('Isi nominalnya dulu.');
+      if (d && amount < debtPaid(d)) return err(`Nominal tidak boleh lebih kecil dari yang sudah dibayar (${rp(debtPaid(d))}).`);
+      const row = {
+        id: d ? d.id : uid(), kind: k, person, amount,
+        date: $('#d-date', b).value || today(), due: $('#d-due', b).value || '',
+        note: $('#d-note', b).value.trim(), payments: d ? d.payments : [], createdAt: d ? d.createdAt : Date.now()
+      };
+      db.debts = db.debts || [];
+      if (d) db.debts = db.debts.map((x) => (x.id === d.id ? row : x)); else db.debts.push(row);
+      pageDebts.tab = k;
+      save(); closeModal(); render();
+      toast(d ? 'Catatan utang diperbarui' : `${k === 'lent' ? 'Piutang' : 'Utang'} ${rp(amount)} dicatat`);
+    });
+    const del = $('[data-a=delete]', b);
+    if (del) del.onclick = async () => {
+      if (!(await confirmBox('Hapus catatan?', `Catatan utang "${d.person}" beserta riwayat pembayarannya akan dihapus.`))) return;
+      db.debts = db.debts.filter((x) => x.id !== d.id);
+      save(); render(); toast('Catatan utang dihapus');
+    };
+  });
+}
+function openDebtPayForm(d) {
+  if (!d) return;
+  const left = debtLeft(d);
+  openModal(`
+    ${modalHead(d.kind === 'lent' ? `Terima bayaran dari ${d.person}` : `Bayar utang ke ${d.person}`)}
+    <form id="dp-form" class="stack" novalidate>
+      <p class="sm muted">Sisa ${rp(left)}. Isi sebagian kalau dicicil.</p>
+      <label class="label">Nominal
+        <span class="amount-wrap"><span class="prefix">Rp</span><input class="input amount" id="dp-amount" inputmode="numeric" data-amount value="${formatInput(left)}"></span>
+      </label>
+      <label class="label">Tanggal<input type="date" class="input" id="dp-date" value="${today()}"></label>
+      <p class="form-error" id="dp-error" hidden></p>
+      <button type="submit" class="btn primary big">Simpan</button>
+    </form>`,
+  (b) => {
+    $('[data-close]', b).onclick = closeModal;
+    $('#dp-form', b).addEventListener('submit', (e) => {
+      e.preventDefault();
+      const a = digits($('#dp-amount', b).value);
+      const er = $('#dp-error', b);
+      if (!a) { er.textContent = 'Isi nominalnya dulu.'; er.hidden = false; return; }
+      if (a > left) { er.textContent = `Melebihi sisa utang (${rp(left)}).`; er.hidden = false; return; }
+      d.payments.push({ id: uid(), date: $('#dp-date', b).value || today(), amount: a });
+      save(); closeModal(); render();
+      toast(a === left ? `Lunas! ${d.person}` : `${rp(a)} dicatat, sisa ${rp(left - a)}`);
+    });
+  });
 }

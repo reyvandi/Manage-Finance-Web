@@ -297,7 +297,7 @@ select.input {
 .modal-body::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 2px; flex-shrink: 0; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .form-error { color: var(--neg); font-size: 13px; font-weight: 600; }
-.form-actions { display: flex; gap: 8px; }
+.form-actions { display: flex; gap: 24px; }
 .form-actions .btn { flex: 1; }
 .theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .theme-opt { border-radius: 14px; border: 2px solid var(--line); background: var(--field); color: var(--text); padding: 10px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
@@ -363,3 +363,7 @@ select.input {
   .nav { position: relative; flex-shrink: 0; }
   .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- catatan utang ---------- */
+.debt-amt { font-size: 24px; font-weight: 800; }
+.debt-done { opacity: .7; }
