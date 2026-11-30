@@ -367,3 +367,21 @@ select.input {
 /* ---------- catatan utang ---------- */
 .debt-amt { font-size: 24px; font-weight: 800; }
 .debt-done { opacity: .7; }
+
+/* ---------- ajakan pasang ke layar utama ---------- */
+.install-banner {
+  position: fixed; left: 12px; right: 12px; z-index: 40;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px; border-radius: 16px;
+  background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .5);
+  animation: sheetUp .35s var(--ease) both;
+}
+.install-banner img { border-radius: 10px; flex-shrink: 0; }
+.ib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.ib-text b:first-child { color: var(--text); font-size: 14px; }
+.ib-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+@media (min-width: 900px) {
+  .install-banner { left: auto; right: 24px; bottom: 24px; max-width: 420px; }
+}

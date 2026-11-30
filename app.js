@@ -1465,3 +1465,70 @@ function openDebtPayForm(d) {
     });
   });
 }
+
+/* ---------- 13. AJAKAN PASANG KE LAYAR UTAMA (seperti APK) ----------
+   Android/Chrome: tombol "Pasang" memunculkan dialog install bawaan.
+   iPhone: tampil petunjuk Share → Tambahkan ke Layar Utama.
+   Tidak muncul kalau sudah dibuka dari ikon layar utama, atau setelah ditekan "Lewati". */
+function setupInstallBanner() {
+  const KEY_SKIP = 'rey-finance-install-skip';
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) return;
+  try { if (localStorage.getItem(KEY_SKIP)) return; } catch (e) { /* abaikan */ }
+
+  const ua = navigator.userAgent;
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isIOSSafari = isIOS && !/crios|fxios|edgios|opios/i.test(ua);
+  let deferred = null;
+
+  const show = (text, actionLabel) => {
+    if ($('#install-banner')) return;
+    const el = document.createElement('div');
+    el.id = 'install-banner';
+    el.className = 'install-banner';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'Pasang aplikasi');
+    el.innerHTML = `
+      <img src="icons/icon-192.png" alt="" width="40" height="40">
+      <div class="ib-text"><b>Pasang Rey Finance</b><span>${text}</span></div>
+      <div class="ib-actions">
+        ${actionLabel ? `<button class="btn primary sm" data-ib="install">${actionLabel}</button>` : ''}
+        <button class="btn ghost sm" data-ib="skip">Lewati</button>
+      </div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-ib]');
+      if (!b) return;
+      if (b.dataset.ib === 'install' && deferred) {
+        deferred.prompt();
+        const choice = await deferred.userChoice.catch(() => null);
+        deferred = null;
+        if (choice && choice.outcome === 'accepted') { el.remove(); return; }
+      }
+      if (b.dataset.ib === 'skip') {
+        try { localStorage.setItem(KEY_SKIP, '1'); } catch (err) { /* abaikan */ }
+      }
+      el.remove();
+    });
+  };
+
+  // Android / Chrome / Edge: browser mengizinkan dialog install
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    show('Buka langsung dari layar utama, full layar, dan bisa offline.', 'Pasang');
+  });
+  window.addEventListener('appinstalled', () => {
+    const el = $('#install-banner');
+    if (el) el.remove();
+    toast('Rey Finance terpasang di layar utama');
+  });
+
+  // iPhone: tidak ada dialog install, jadi tampilkan petunjuk
+  if (isIOSSafari) {
+    setTimeout(() => show('Ketuk tombol <b>Share</b> (kotak dengan panah ke atas), lalu pilih <b>Tambahkan ke Layar Utama</b>.'), 1500);
+  } else if (isIOS) {
+    setTimeout(() => show('Buka web ini di <b>Safari</b>, lalu Share → <b>Tambahkan ke Layar Utama</b>.'), 1500);
+  }
+}
+setupInstallBanner();
