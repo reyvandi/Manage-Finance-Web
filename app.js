@@ -23,7 +23,7 @@ const DEFAULT_OUT = [
   'Hiburan', 'Kesehatan', 'Tagihan', 'Kebutuhan pribadi', 'Lainnya'
 ];
 
-const TYPE_LABEL = { out: 'Pengeluaran', in: 'Pemasukan', transfer: 'Transfer' };
+const TYPE_LABEL = { out: 'Pengeluaran', in: 'Pemasukan', transfer: 'Transfer', adjust: 'Penyesuaian saldo' };
 
 const ICON = {
   chev: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
@@ -109,8 +109,8 @@ function normalize(raw) {
   return {
     transactions: d.transactions.filter(isObj).map((t) => ({
       id: t.id,
-      type: ['in', 'out', 'transfer'].includes(t.type) ? t.type : 'out',
-      amount: Math.abs(+t.amount || 0),
+      type: ['in', 'out', 'transfer', 'adjust'].includes(t.type) ? t.type : 'out',
+      amount: t.type === 'adjust' ? (+t.amount || 0) : Math.abs(+t.amount || 0),
       date: okDate(t.date) ? t.date : today(),
       category: String(t.category || ''),
       wallet: String(t.wallet || ''),
@@ -188,6 +188,7 @@ function walletBalance(w) {
   for (const t of db.transactions) {
     if (t.type === 'in' && t.wallet === w.id) b += t.amount;
     else if (t.type === 'out' && t.wallet === w.id) b -= t.amount;
+    else if (t.type === 'adjust' && t.wallet === w.id) b += t.amount;
     else if (t.type === 'transfer') {
       if (t.wallet === w.id) b -= t.amount;
       if (t.to === w.id) b += t.amount;
@@ -294,12 +295,12 @@ function render() {
 
 // Daftar transaksi. group = true: dikelompokkan per tanggal.
 function txItem(t) {
-  const transfer = t.type === 'transfer';
-  const title = t.note || (transfer ? 'Transfer' : catName(t.category));
-  const sub = transfer ? `${walletName(t.wallet)} → ${walletName(t.to)}` : `${catName(t.category)} · ${walletName(t.wallet)}`;
-  const amount = transfer ? rp(t.amount) : (t.type === 'in' ? '+' : '−') + rp(t.amount);
-  const cls = transfer ? 'muted' : t.type === 'in' ? 'pos' : 'neg';
-  const sign = transfer ? '⇄' : t.type === 'in' ? '+' : '−';
+  const transfer = t.type === 'transfer', adjust = t.type === 'adjust';
+  const title = t.note || (transfer ? 'Transfer' : adjust ? 'Penyesuaian saldo' : catName(t.category));
+  const sub = transfer ? `${walletName(t.wallet)} → ${walletName(t.to)}` : adjust ? `Penyesuaian · ${walletName(t.wallet)}` : `${catName(t.category)} · ${walletName(t.wallet)}`;
+  const amount = transfer ? rp(t.amount) : adjust ? (t.amount < 0 ? '−' : '+') + rp(Math.abs(t.amount)) : (t.type === 'in' ? '+' : '−') + rp(t.amount);
+  const cls = transfer || adjust ? 'muted' : t.type === 'in' ? 'pos' : 'neg';
+  const sign = transfer ? '⇄' : adjust ? '≈' : t.type === 'in' ? '+' : '−';
   return `<button class="tx" data-edit-tx="${esc(t.id)}">
     <span class="ic ${t.type}" aria-hidden="true">${sign}</span>
     <span><span class="t">${esc(title)}</span><span class="s">${esc(sub)}</span></span>
@@ -394,10 +395,13 @@ function pageHome() {
   return `
     ${banner}
     <section class="card balance">
-      <span class="card-label">Total saldo</span>
-      <div class="big num ${total < 0 ? 'neg' : ''}">${rp(total)}</div>
+      <div class="card-head">
+        <span class="card-label">Total saldo</span>
+        <button class="icon-btn plain eye-btn" data-act="toggle-hide" aria-label="${isHidden() ? 'Tampilkan saldo' : 'Sembunyikan saldo'}">${eyeIcon(isHidden())}</button>
+      </div>
+      <div class="big num ${total < 0 && !isHidden() ? 'neg' : ''}">${money(total)}</div>
       <div class="wallet-mini">
-        ${db.wallets.slice(0, 4).map((w) => `<a href="#dompet"><span>${esc(w.name)}</span><span class="num">${rp(walletBalance(w))}</span></a>`).join('')}
+        ${db.wallets.slice(0, 4).map((w) => `<a href="#dompet"><span>${esc(w.name)}</span><span class="num">${money(walletBalance(w))}</span></a>`).join('')}
         ${db.wallets.length > 4 ? `<a href="#dompet"><span class="muted">+${db.wallets.length - 4} dompet lain</span><span>${ICON.chev}</span></a>` : ''}
       </div>
     </section>
@@ -467,7 +471,7 @@ function pageTransactions() {
         <input type="search" class="input" id="tx-q" placeholder="Cari keterangan, kategori…" value="${esc(txf.q)}" aria-label="Cari transaksi">
       </label>
       <div class="chips scroll" id="tx-types">
-        ${[['', 'Semua'], ['out', 'Pengeluaran'], ['in', 'Pemasukan'], ['transfer', 'Transfer']].map(([v, l]) =>
+        ${[['', 'Semua'], ['out', 'Pengeluaran'], ['in', 'Pemasukan'], ['transfer', 'Transfer'], ['adjust', 'Penyesuaian']].map(([v, l]) =>
           `<button class="chip ${txf.type === v ? 'on' : ''}" data-txtype="${v}" aria-pressed="${txf.type === v}">${l}</button>`).join('')}
       </div>
       <div class="grid2">
@@ -520,7 +524,8 @@ function pageWallets() {
         return `<section class="card wallet-card">
           <div class="card-head"><h2>${esc(w.name)}</h2><button class="btn sm" data-edit-wallet="${esc(w.id)}">Ubah</button></div>
           <div class="bal num ${bal < 0 ? 'neg' : ''}">${rp(bal)}</div>
-          <span class="sm muted">Saldo awal ${rp(w.initial)} · ${list.length} transaksi</span>
+          <span class="sm muted">Saldo awal ${rp(w.initial)} · ${list.length} transaksi${lastAdjustText(w)}</span>
+          <button class="btn sm" data-adjust="${esc(w.id)}">≈ Sesuaikan saldo</button>
           ${list.length ? txList(sortTx(list).slice(0, 3)) : ''}
         </section>`;
       }).join('')}
@@ -944,7 +949,7 @@ function exportJSON() {
   toast('File backup diunduh');
 }
 function exportCSV() {
-  const label = { in: 'Pemasukan', out: 'Pengeluaran', transfer: 'Transfer' };
+  const label = { in: 'Pemasukan', out: 'Pengeluaran', transfer: 'Transfer', adjust: 'Penyesuaian saldo' };
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [
     ['Tanggal', 'Jenis', 'Nominal', 'Kategori', 'Dompet', 'Ke dompet', 'Keterangan'],
@@ -1060,7 +1065,8 @@ document.addEventListener('click', (e) => {
   const d = el.dataset;
   if (d.go) return go(d.go);
   if (d.month) { month = shiftMonth(month, Number(d.month)); return render(); }
-  if (d.editTx) { const t = db.transactions.find((x) => x.id === d.editTx); if (t) openTxForm({ tx: t }); return; }
+  if (d.editTx) { const t = db.transactions.find((x) => x.id === d.editTx); if (t) openTxDetail(t); return; }
+  if (d.adjust) return openAdjustForm(d.adjust);
   if (d.editWallet) return openWalletForm(db.wallets.find((x) => x.id === d.editWallet));
   if (d.editGoal) return openGoalForm(db.savings_goals.find((x) => x.id === d.editGoal));
   if (d.editCat) return openCategoryForm(db.categories.find((x) => x.id === d.editCat));
@@ -1083,6 +1089,7 @@ document.addEventListener('click', (e) => {
     case 'import': return $('#import-file').click();
     case 'reset': return resetAll();
     case 'theme': return openThemePicker();
+    case 'toggle-hide': toggleHide(); return render();
   }
 });
 
@@ -1532,3 +1539,113 @@ function setupInstallBanner() {
   }
 }
 setupInstallBanner();
+
+/* ---------- 14. SEMBUNYIKAN SALDO, DETAIL TRANSAKSI, SESUAIKAN SALDO ---------- */
+// Sembunyikan / tampilkan saldo (tersimpan di perangkat ini)
+function isHidden() {
+  try { return localStorage.getItem('rey-finance-hide') === '1'; } catch (e) { return false; }
+}
+function toggleHide() {
+  try { localStorage.setItem('rey-finance-hide', isHidden() ? '0' : '1'); } catch (e) { /* abaikan */ }
+}
+function money(n) { return isHidden() ? 'Rp••••••' : rp(n); }
+function eyeIcon(hidden) {
+  return hidden
+    ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.9 3.7M6.6 6.6C4 8.3 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>'
+    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+}
+
+// Detail transaksi (muncul saat transaksi diketuk)
+function openTxDetail(t) {
+  const adjust = t.type === 'adjust', transfer = t.type === 'transfer';
+  const sign = adjust ? (t.amount < 0 ? '−' : '+') : t.type === 'in' ? '+' : t.type === 'out' ? '−' : '';
+  const cls = t.type === 'in' ? 'pos' : t.type === 'out' ? 'neg' : 'muted';
+  const [y, m, d] = t.date.split('-').map(Number);
+  const fullDate = new Date(y, m - 1, d).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const rows = [
+    ['Jenis', TYPE_LABEL[t.type] || t.type],
+    !transfer && !adjust && ['Kategori', catName(t.category)],
+    [transfer ? 'Dari dompet' : 'Dompet', walletName(t.wallet)],
+    transfer && ['Ke dompet', walletName(t.to)],
+    ['Tanggal', fullDate],
+    ['Keterangan', t.note || '—'],
+    ['Dicatat', new Date(t.createdAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })]
+  ].filter(Boolean);
+  openModal(`
+    ${modalHead('Detail transaksi')}
+    <div class="detail-amt num ${cls}">${sign}${rp(Math.abs(t.amount))}</div>
+    <div class="detail-list">${rows.map(([k, v]) => `<div class="detail-row"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    <div class="form-actions">
+      <button class="btn danger" data-a="delete">Hapus</button>
+      <button class="btn primary big" data-a="edit">Ubah</button>
+    </div>`,
+  (b) => {
+    $('[data-close]', b).onclick = closeModal;
+    $('[data-a=delete]', b).onclick = () => deleteTx(t.id);
+    $('[data-a=edit]', b).onclick = () => (adjust ? openAdjustForm(t.wallet, t) : openTxForm({ tx: t }));
+  });
+}
+
+// Info "terakhir disesuaikan" di kartu dompet
+function lastAdjustText(w) {
+  const last = db.transactions.filter((t) => t.type === 'adjust' && t.wallet === w.id).sort((a, b) => b.date.localeCompare(a.date))[0];
+  return last ? ` · Terakhir disesuaikan ${dateLabel(last.date)}` : '';
+}
+
+// Sesuaikan saldo dompet dengan saldo asli
+function openAdjustForm(walletId, tx = null) {
+  const w = db.wallets.find((x) => x.id === walletId);
+  if (!w) return;
+  const base = walletBalance(w) - (tx ? tx.amount : 0); // saldo menurut catatan, tanpa penyesuaian ini
+  openModal(`
+    ${modalHead(tx ? 'Ubah penyesuaian' : `Sesuaikan saldo ${w.name}`)}
+    <form id="a-form" class="stack" novalidate>
+      <div class="detail-row"><span>Saldo menurut catatan</span><b class="num">${rp(base)}</b></div>
+      <label class="label">Saldo asli sekarang
+        <span class="amount-wrap"><span class="prefix">Rp</span><input class="input amount" id="a-real" inputmode="numeric" data-amount placeholder="${formatInput(base) || '0'}" value="${tx ? formatInput(walletBalance(w)) : ''}"></span>
+      </label>
+      <div class="adjust-diff" id="a-diff"></div>
+      <label class="label">Tanggal<input type="date" class="input" id="a-date" value="${esc(tx ? tx.date : today())}"></label>
+      <label class="label">Catatan (opsional)<input class="input" id="a-note" maxlength="80" placeholder="mis. Lupa catat jajan minggu ini" value="${esc(tx ? tx.note : '')}"></label>
+      <p class="form-error" id="a-error" hidden></p>
+      <div class="form-actions">
+        ${tx ? '<button type="button" class="btn danger" data-a="delete">Hapus</button>' : ''}
+        <button type="submit" class="btn primary big">Simpan</button>
+      </div>
+    </form>`,
+  (b) => {
+    $('[data-close]', b).onclick = closeModal;
+    const real = $('#a-real', b);
+    const showDiff = () => {
+      const box = $('#a-diff', b);
+      if (!real.value.trim()) { box.innerHTML = '<span class="muted">Isi saldo asli untuk melihat selisihnya.</span>'; return; }
+      const diff = digits(real.value) - base;
+      box.innerHTML = diff === 0 ? '<span class="muted">Saldo sudah sama dengan catatan.</span>'
+        : `Selisih <b class="num ${diff > 0 ? 'pos' : 'neg'}">${diff > 0 ? '+' : '−'}${rp(Math.abs(diff))}</b>`;
+    };
+    real.addEventListener('input', showDiff);
+    showDiff();
+    if (!tx) setTimeout(() => real.focus(), 60);
+    $('#a-form', b).addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!real.value.trim()) { const er = $('#a-error', b); er.textContent = 'Isi saldo asli dulu.'; er.hidden = false; return; }
+      const diff = digits(real.value) - base;
+      if (diff === 0) {
+        if (tx) db.transactions = db.transactions.filter((x) => x.id !== tx.id);
+        save(); closeModal(); render();
+        toast(tx ? 'Penyesuaian dihapus karena saldo sudah sama' : 'Saldo sudah sama, tidak ada yang disesuaikan');
+        return;
+      }
+      const row = {
+        id: tx ? tx.id : uid(), type: 'adjust', amount: diff,
+        date: $('#a-date', b).value || today(), category: '', wallet: w.id, to: '',
+        note: $('#a-note', b).value.trim(), createdAt: tx ? tx.createdAt : Date.now()
+      };
+      if (tx) db.transactions = db.transactions.map((x) => (x.id === tx.id ? row : x)); else db.transactions.push(row);
+      save(); closeModal(); render();
+      toast(`Saldo ${w.name} disesuaikan ${diff > 0 ? '+' : '−'}${rp(Math.abs(diff))}`);
+    });
+    const del = $('[data-a=delete]', b);
+    if (del) del.onclick = () => deleteTx(tx.id);
+  });
+}

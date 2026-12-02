@@ -1,6 +1,6 @@
 {
-  "name": "Rey Finance",
-  "short_name": "Rey Finance",
+  "name": "MyFinance",
+  "short_name": "MyFinance",
   "description": "Pencatatan keuangan pribadi, data tersimpan di perangkat sendiri.",
   "start_url": "./",
   "scope": "./",

@@ -385,3 +385,14 @@ select.input {
 @media (min-width: 900px) {
   .install-banner { left: auto; right: 24px; bottom: 24px; max-width: 420px; }
 }
+
+/* ---------- detail transaksi, sesuaikan saldo, sembunyikan saldo ---------- */
+.tx .ic.adjust { background: var(--field); color: var(--muted); }
+.detail-amt { font-size: 32px; font-weight: 800; text-align: center; padding: 4px 0; }
+.detail-list { display: flex; flex-direction: column; }
+.detail-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.detail-list .detail-row:first-child { border-top: none; }
+.detail-row span { color: var(--muted); flex-shrink: 0; }
+.detail-row b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.adjust-diff { font-size: 14px; padding: 2px 2px 0; }
+.eye-btn { width: 36px; height: 36px; color: var(--muted); margin: -8px -6px -8px 0; }
