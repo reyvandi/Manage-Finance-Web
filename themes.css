@@ -112,3 +112,25 @@
   --hero: #FFD6E5;
   --nav-bg: rgba(255, 255, 255, 0.94);
 }
+
+[data-theme="nebula"] {
+  --theme-name: "Nebula";
+  --scheme: dark;
+  --bg: #05060F;
+  --card: #0E1124;
+  --field: #0B0D1D;
+  --line: #22284A;
+  --text: #EEF1FF;
+  --muted: #9AA3C7;
+  --placeholder: #5D668F;
+  --accent: #22D3EE;
+  --accent-rgb: 34, 211, 238;
+  --accent-2: #A78BFA;
+  --accent-ink: #05060F;
+  --accent-bg: #0F2A3A;
+  --pos: #34F5C5;
+  --neg: #FF5C8A;
+  --warn: #FFC857;
+  --hero: #1B1650;
+  --nav-bg: rgba(5, 6, 15, 0.86);
+}

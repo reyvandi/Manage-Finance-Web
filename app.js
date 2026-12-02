@@ -1649,3 +1649,27 @@ function openAdjustForm(walletId, tx = null) {
     if (del) del.onclick = () => deleteTx(tx.id);
   });
 }
+
+/* ---------- 15. ANIMASI ANGKA (angka saldo menghitung naik) ---------- */
+function animateNumbers() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  $$('.balance .big, .tile .v, .wallet-card .bal').forEach((el) => {
+    const txt = el.textContent;
+    if (txt.includes('•') || el.children.length) return;
+    const m = txt.match(/^(\D*)([\d.]+)(.*)$/);
+    if (!m) return;
+    const target = +m[2].replace(/\./g, '');
+    if (!target) return;
+    const t0 = performance.now(), dur = 700;
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      el.textContent = m[1] + Math.round(target * e).toLocaleString('id-ID') + m[3];
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+const baseRender = render;
+render = function () { baseRender(); animateNumbers(); };
+animateNumbers();
