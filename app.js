@@ -1673,3 +1673,28 @@ function animateNumbers() {
 const baseRender = render;
 render = function () { baseRender(); animateNumbers(); };
 animateNumbers();
+
+/* ---------- 16. EFEK CYBERPUNK: judul halaman glitch + teks acak ---------- */
+function cyberTitle() {
+  const el = $('#page-title');
+  if (!el) return;
+  const text = el.textContent;
+  if (cyberTitle.last === text) return;   // hanya saat pindah halaman
+  cyberTitle.last = text;
+  el.classList.remove('glitch');
+  void el.offsetWidth;
+  el.classList.add('glitch');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@<>/';
+  const total = 14;
+  let frame = 0;
+  const tick = () => {
+    frame++;
+    el.textContent = text.split('').map((c, i) => (c === ' ' || i < (frame / total) * text.length) ? c : chars[Math.floor(Math.random() * chars.length)]).join('');
+    if (frame < total) requestAnimationFrame(tick); else el.textContent = text;
+  };
+  requestAnimationFrame(tick);
+}
+const renderBeforeCyber = render;
+render = function () { renderBeforeCyber(); cyberTitle(); };
+cyberTitle();

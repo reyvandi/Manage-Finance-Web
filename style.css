@@ -584,3 +584,109 @@ body::after {
   .toast, .install-banner { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 @keyframes ping { 0% { opacity: .6; transform: scale(.9); } 70%, 100% { opacity: 0; transform: scale(1.25); } }
+
+/* =========================================================
+   16. MODE CYBERPUNK (lapisan di atas tampilan futuristik)
+   Hapus seluruh blok ini untuk kembali ke tampilan futuristik biasa.
+   ========================================================= */
+:root {
+  --r: 6px;
+  --cut: 10px;
+  --neon: var(--accent);
+  --neon-2: var(--accent-2, var(--pos));
+}
+
+/* huruf ala layar HUD */
+.topbar h1, h2, h3, .num, .card-label, .tx-day, .btn, .chip, .seg button, .nav-btn, .tile .k, .month span, .toast {
+  font-family: 'Chakra Petch', 'Inter Tight', Inter, sans-serif;
+}
+.topbar h1 { text-transform: uppercase; letter-spacing: 2px; font-size: 18px; text-shadow: 0 0 12px color-mix(in srgb, var(--neon) 55%, transparent); }
+.card-label, .tx-day { letter-spacing: 2.5px; }
+.tile .k { text-transform: uppercase; letter-spacing: 1.5px; font-size: 11px; }
+.card h2::before { content: '// '; color: var(--neon); }
+
+/* garis scan CRT + sinar pemindai yang turun pelan */
+main::before {
+  content: ''; position: fixed; inset: 0; z-index: 30; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px);
+  opacity: .35;
+}
+main::after {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 140px; z-index: 30; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--neon) 9%, transparent) 50%, transparent);
+  animation: scanBeam 7s linear infinite;
+}
+@keyframes scanBeam { from { transform: translateY(-160px); } to { transform: translateY(110vh); } }
+
+/* halaman masuk dengan efek kedip neon */
+@keyframes cyberIn {
+  0% { opacity: 0; transform: translateX(-12px) skewX(-8deg); }
+  30% { opacity: .9; }
+  40% { opacity: .25; }
+  55% { opacity: 1; transform: translateX(2px) skewX(2deg); }
+  100% { opacity: 1; transform: none; }
+}
+#view > * { animation-name: cyberIn; animation-duration: .6s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+
+/* judul halaman glitch saat pindah menu */
+@keyframes glitch {
+  0% { text-shadow: 2px 0 var(--neg), -2px 0 var(--neon-2); transform: none; }
+  25% { text-shadow: -3px 0 var(--neg), 3px 0 var(--neon-2); transform: translateX(2px) skewX(-10deg); }
+  50% { text-shadow: 3px 0 var(--neg), -1px 0 var(--neon-2); transform: translateX(-2px); }
+  75% { text-shadow: -1px 0 var(--neg), 2px 0 var(--neon-2); transform: translateX(1px) skewX(6deg); }
+  100% { text-shadow: 0 0 12px color-mix(in srgb, var(--neon) 55%, transparent); transform: none; }
+}
+.topbar h1.glitch { animation: glitch .5s steps(3, end) both; }
+
+/* kartu: sudut tajam + siku neon di keempat pojok (gaya HUD) */
+.card {
+  --b: color-mix(in srgb, var(--neon) 75%, transparent);
+  background-image:
+    linear-gradient(var(--b), var(--b)), linear-gradient(var(--b), var(--b)),
+    linear-gradient(var(--b), var(--b)), linear-gradient(var(--b), var(--b)),
+    linear-gradient(var(--b), var(--b)), linear-gradient(var(--b), var(--b)),
+    linear-gradient(var(--b), var(--b)), linear-gradient(var(--b), var(--b));
+  background-size: 14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+}
+
+/* potongan sudut miring khas cyberpunk */
+.btn.primary, .quick .btn, .balance, .toast, .modal-body {
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.btn.primary { text-transform: uppercase; letter-spacing: 1.5px; }
+.balance .big { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--neon) 45%, transparent)); }
+
+/* kilau hologram melintas di kartu saldo */
+.balance .wallet-mini::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .09) 50%, transparent 60%);
+  transform: translateX(-100%); animation: holo 5s ease-in-out infinite;
+}
+@keyframes holo { 0%, 55% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+/* elemen kecil */
+.tx .ic, .menu-item .mi, .icon-btn { border-radius: 4px; }
+.chip { border-radius: 4px; }
+.chip.on { box-shadow: 0 0 14px -4px var(--neon); }
+.input { border-radius: 4px; }
+.input:focus { border-color: var(--neon); }
+.seg, .seg button, .month, .month button { border-radius: 4px; }
+.nav-btn.active { text-shadow: 0 0 10px var(--neon); }
+.nav-add button { border-radius: 6px; }
+.modal-body { border-radius: 8px 8px 0 0; }
+
+/* notifikasi (toast) neon */
+.toast {
+  border-radius: 0; background: var(--neon); color: var(--accent-ink);
+  text-transform: uppercase; letter-spacing: 1px; font-size: 13px;
+}
+
+@media (max-width: 899px) {
+  .nav {
+    border-radius: 8px;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--neon) 25%, transparent), 0 0 26px -10px var(--neon), 0 18px 40px -20px rgba(0, 0, 0, .85);
+  }
+  .nav-add button::after { border-radius: 10px; }
+}

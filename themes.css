@@ -134,3 +134,25 @@
   --hero: #1B1650;
   --nav-bg: rgba(5, 6, 15, 0.86);
 }
+
+[data-theme="cyber"] {
+  --theme-name: "Cyber 2077";
+  --scheme: dark;
+  --bg: #07070B;
+  --card: #111119;
+  --field: #0C0C13;
+  --line: #2A2A3D;
+  --text: #F3F3F7;
+  --muted: #9C9CB4;
+  --placeholder: #5E5E78;
+  --accent: #FCEE0A;
+  --accent-rgb: 252, 238, 10;
+  --accent-2: #00F0FF;
+  --accent-ink: #0A0A0F;
+  --accent-bg: #2A2805;
+  --pos: #00F0FF;
+  --neg: #FF2A6D;
+  --warn: #FCEE0A;
+  --hero: #2A0A3A;
+  --nav-bg: rgba(7, 7, 11, 0.88);
+}
