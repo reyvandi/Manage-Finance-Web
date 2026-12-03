@@ -261,6 +261,7 @@ const ROUTES = {
   transaksi: { title: 'Transaksi', month: true, render: pageTransactions },
   dompet: { title: 'Dompet', render: pageWallets },
   menu: { title: 'Menu', render: pageMenu },
+  analisis: { title: 'Analisis', month: true, back: 'menu', render: pageAnalysis, after: bindAnalysis },
   anggaran: { title: 'Anggaran', month: true, back: 'menu', feature: 'budget', render: pageBudgets },
   tabungan: { title: 'Tabungan', back: 'menu', feature: 'savings', render: pageSavings },
   utang: { title: 'Utang & piutang', back: 'menu', feature: 'debts', render: pageDebts, after: bindDebts },
@@ -304,7 +305,7 @@ function txItem(t) {
   return `<button class="tx" data-edit-tx="${esc(t.id)}">
     <span class="ic ${t.type}" aria-hidden="true">${sign}</span>
     <span><span class="t">${esc(title)}</span><span class="s">${esc(sub)}</span></span>
-    <span class="a num ${cls}">${amount}</span>
+    <span class="a num ${cls}">${amount}<small class="tx-time">${txTime(t)}</small></span>
   </button>`;
 }
 function txList(items, empty = 'Belum ada transaksi.', group = false) {
@@ -317,9 +318,13 @@ function txList(items, empty = 'Belum ada transaksi.', group = false) {
   });
   return groups.map((g) => {
     const s = sums(g.items);
-    const net = s.income - s.expense;
+    const [y, mo, dd] = g.date.split('-').map(Number);
+    const tag = g.date === today() ? 'Hari ini' : g.date === addDays(today(), -1) ? 'Kemarin' : '';
     return `<div class="tx-group">
-      <div class="tx-day"><span>${dayLabel(g.date)}</span><span class="num ${net > 0 ? 'pos' : net < 0 ? 'neg' : ''}">${net ? (net > 0 ? '+' : '') + rp(net) : ''}</span></div>
+      <div class="tx-day">
+        <div class="tx-date"><b class="num">${dd}</b><span>${HARI[new Date(y, mo - 1, dd).getDay()]}<br>${BS[mo - 1]} ${y}</span>${tag ? `<em>${tag}</em>` : ''}</div>
+        <div class="tx-day-sum num">${s.income ? `<span class="pos">+${rp(s.income)}</span>` : ''}${s.expense ? `<span class="neg">−${rp(s.expense)}</span>` : ''}</div>
+      </div>
       <div class="card tx-card"><div class="tx-list">${g.items.map(txItem).join('')}</div></div>
     </div>`;
   }).join('');
@@ -431,11 +436,7 @@ function pageHome() {
         <div class="chart">${chart}</div>
       </section>
 
-      <section class="card">
-        <h2>Pengeluaran per kategori</h2>
-        ${byCat.length ? byCat.slice(0, 6).map(([c, v]) => barItem(esc(catName(c)), `${rp(v)} · ${Math.round((v / expense) * 100)}%`, v, byCat[0][1], 'var(--neg)')).join('')
-          : '<div class="empty-text">Belum ada pengeluaran bulan ini.</div>'}
-      </section>
+      ${analysisCard()}
 
       ${budgetCard}
       ${savingsCard}
@@ -466,6 +467,7 @@ function txResults() {
 }
 function pageTransactions() {
   return `
+    ${todayCard()}
     <div class="filter-bar">
       <label class="search">${ICON.search}
         <input type="search" class="input" id="tx-q" placeholder="Cari keterangan, kategori…" value="${esc(txf.q)}" aria-label="Cari transaksi">
@@ -549,6 +551,7 @@ function pageMenu() {
       ${db.settings.budget ? item('anggaran', ICON.budget, 'Anggaran', 'Batas pengeluaran bulanan per kategori') : ''}
       ${db.settings.savings ? item('tabungan', ICON.savings, 'Tabungan', 'Target, setoran, dan progres') : ''}
       ${db.settings.debts ? item('utang', ICON.tag, 'Utang & piutang', 'Siapa utang ke siapa, cicilan, pengingat') : ''}
+      ${item('analisis', ICON.budget, 'Analisis', 'Grafik & kesimpulan: kamu boros di mana')}
       ${item('kategori', ICON.tag, 'Kategori', 'Tambah, ubah, atau hapus kategori')}
       ${item('data', ICON.data, 'Backup & data', 'Ekspor, impor, CSV, hapus data')}
       ${item('theme', ICON.palette, 'Tema', 'Ganti warna tampilan', true)}
@@ -1698,3 +1701,186 @@ function cyberTitle() {
 const renderBeforeCyber = render;
 render = function () { renderBeforeCyber(); cyberTitle(); };
 cyberTitle();
+
+/* ---------- 17. ANALISIS KEUANGAN + RIWAYAT PER HARI ---------- */
+// warna tetap untuk tiap potongan grafik (tidak ikut tema, supaya mudah dibedakan)
+function chartColors() { return ['#FF6B6B', '#FFB547', '#38BDF8', '#A78BFA', '#4ADE80', '#F472B6', '#2DD4BF', '#94A3B8']; }
+
+// total per kategori di bulan tertentu, maksimal 7 + "Kategori lain"
+function catTotals(m, type = 'out') {
+  const r = {};
+  inMonth(db.transactions, m).forEach((t) => { if (t.type === type) r[t.category] = (r[t.category] || 0) + t.amount; });
+  let list = Object.entries(r).map(([id, amount]) => ({ id, name: catName(id), amount })).sort((a, b) => b.amount - a.amount);
+  if (list.length > 8) {
+    const rest = list.slice(7).reduce((a, x) => a + x.amount, 0);
+    list = [...list.slice(0, 7), { id: '_rest', name: 'Kategori lain', amount: rest }];
+  }
+  const colors = chartColors();
+  return list.map((x, i) => ({ ...x, color: colors[i % colors.length] }));
+}
+
+// grafik donat (SVG)
+function donutSvg(list, total, size, label) {
+  const r = 70, C = 2 * Math.PI * r;
+  let offset = 0;
+  const segs = list.map((x, i) => {
+    const len = total ? (x.amount / total) * C : 0;
+    const gap = list.length > 1 ? Math.min(3, len / 3) : 0;
+    const s = `<circle class="donut-seg" data-seg="${i}" cx="90" cy="90" r="${r}" fill="none" stroke="${x.color}" stroke-width="22"
+      stroke-dasharray="${Math.max(0, len - gap).toFixed(2)} ${(C - Math.max(0, len - gap)).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"></circle>`;
+    offset += len;
+    return s;
+  }).join('');
+  return `<div class="donut" style="width:${size}px;height:${size}px">
+      <svg viewBox="0 0 180 180" role="img" aria-label="Grafik ${label} per kategori">
+        <circle cx="90" cy="90" r="${r}" fill="none" stroke="var(--field)" stroke-width="22"></circle>
+        <g transform="rotate(-90 90 90)">${segs}</g>
+      </svg>
+      <div class="donut-center"><span data-dc-label>${label}</span><b class="num" data-dc-value>${rpShort(total)}</b></div>
+    </div>`;
+}
+
+// kartu kecil di Ringkasan
+function analysisCard() {
+  const list = catTotals(month, 'out');
+  const total = list.reduce((a, x) => a + x.amount, 0);
+  if (!total) {
+    return `<section class="card"><div class="card-head"><h2>Analisis pengeluaran</h2></div>
+      <div class="empty-text">Belum ada pengeluaran bulan ini.</div></section>`;
+  }
+  const top = list[0];
+  return `<section class="card">
+      <div class="card-head"><h2>Analisis pengeluaran</h2><a class="btn sm ghost" href="#analisis">Detail</a></div>
+      <div class="donut-row">
+        ${donutSvg(list, total, 132, 'Keluar')}
+        <div class="legend-list">
+          ${list.slice(0, 4).map((x) => `<div class="lg"><i style="background:${x.color}"></i><span>${esc(x.name)}</span><b class="num">${Math.round((x.amount / total) * 100)}%</b></div>`).join('')}
+        </div>
+      </div>
+      <p class="insight-line">Paling boros di <b>${esc(top.name)}</b>: ${rp(top.amount)} (${Math.round((top.amount / total) * 100)}% pengeluaranmu bulan ini).</p>
+    </section>`;
+}
+
+// halaman Analisis
+function pageAnalysis() {
+  const type = pageAnalysis.type || 'out';
+  const prev = shiftMonth(month, -1);
+  const list = catTotals(month, type);
+  const total = list.reduce((a, x) => a + x.amount, 0);
+  const prevTotals = {};
+  inMonth(db.transactions, prev).forEach((t) => { if (t.type === type) prevTotals[t.category] = (prevTotals[t.category] || 0) + t.amount; });
+  const prevTotal = Object.values(prevTotals).reduce((a, v) => a + v, 0);
+  const word = type === 'out' ? 'pengeluaran' : 'pemasukan';
+
+  const change = (now, before) => {
+    if (!before) return now ? '<span class="chg muted">baru</span>' : '';
+    const p = Math.round(((now - before) / before) * 100);
+    if (!p) return '<span class="chg muted">sama</span>';
+    const bad = type === 'out' ? p > 0 : p < 0;
+    return `<span class="chg ${bad ? 'neg' : 'pos'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`;
+  };
+
+  // kesimpulan otomatis
+  const insights = [];
+  const monthTx = inMonth(db.transactions, month).filter((t) => t.type === type);
+  if (total) {
+    const top = list[0];
+    insights.push(type === 'out'
+      ? `Paling boros di <b>${esc(top.name)}</b>: ${rp(top.amount)}, atau ${Math.round((top.amount / total) * 100)}% dari semua pengeluaran.`
+      : `Pemasukan terbesar dari <b>${esc(top.name)}</b>: ${rp(top.amount)} (${Math.round((top.amount / total) * 100)}%).`);
+    if (prevTotal) {
+      const p = Math.round(((total - prevTotal) / prevTotal) * 100);
+      insights.push(`Total ${word} ${p > 0 ? 'naik' : p < 0 ? 'turun' : 'sama dengan'} ${p ? Math.abs(p) + '% dibanding' : ''} ${monthLabel(prev)} (${rp(prevTotal)}).`);
+    }
+    if (type === 'out') {
+      const ups = list.filter((x) => x.id !== '_rest').map((x) => ({ ...x, diff: x.amount - (prevTotals[x.id] || 0) })).filter((x) => x.diff > 0).sort((a, b) => b.diff - a.diff);
+      if (prevTotal && ups.length) insights.push(`Naik paling banyak: <b>${esc(ups[0].name)}</b>, lebih boros ${rp(ups[0].diff)} dari bulan lalu.`);
+      const [cy, cm] = month.split('-').map(Number);
+      const daysInMonth = new Date(cy, cm, 0).getDate();
+      const isNow = month === monthKey(today());
+      const days = isNow ? +today().slice(8, 10) : daysInMonth;
+      const avg = total / days;
+      insights.push(isNow
+        ? `Rata-rata ${rp(avg)} per hari. Kalau terus begini, total bulan ini sekitar <b>${rp(avg * daysInMonth)}</b>.`
+        : `Rata-rata ${rp(avg)} per hari selama ${monthLabel(month)}.`);
+      const byDay = [0, 0, 0, 0, 0, 0, 0];
+      monthTx.forEach((t) => { const [y, mo, d] = t.date.split('-').map(Number); byDay[new Date(y, mo - 1, d).getDay()] += t.amount; });
+      const busiest = byDay.indexOf(Math.max(...byDay));
+      const HARI_PANJANG = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      insights.push(`Hari paling boros: <b>${HARI_PANJANG[busiest]}</b> (${rp(byDay[busiest])} bulan ini).`);
+    }
+    const biggest = [...monthTx].sort((a, b) => b.amount - a.amount)[0];
+    if (biggest) insights.push(`Transaksi terbesar: <b>${esc(biggest.note || catName(biggest.category))}</b>, ${rp(biggest.amount)} pada ${dateLabel(biggest.date)}.`);
+  }
+
+  return `
+    <div class="seg">
+      <button class="${type === 'out' ? 'on out' : ''}" data-an-type="out">Pengeluaran</button>
+      <button class="${type === 'in' ? 'on in' : ''}" data-an-type="in">Pemasukan</button>
+    </div>
+    ${total ? `
+    <section class="card">
+      <div class="donut-big">${donutSvg(list, total, 220, type === 'out' ? 'Total keluar' : 'Total masuk')}</div>
+      <p class="sm muted" style="text-align:center">Ketuk kategori untuk melihat detailnya.</p>
+      <div class="legend-full">
+        ${list.map((x, i) => `<button class="lg-row" data-seg-pick="${i}">
+          <i style="background:${x.color}"></i>
+          <span class="lg-name">${esc(x.name)}<small>${Math.round((x.amount / total) * 100)}% ${x.id !== '_rest' ? change(x.amount, prevTotals[x.id] || 0) : ''}</small></span>
+          <b class="num">${rp(x.amount)}</b>
+        </button>`).join('')}
+      </div>
+    </section>
+    <section class="card">
+      <h2>Kesimpulan ${monthLabel(month)}</h2>
+      <div class="insights">${insights.map((s) => `<p>${s}</p>`).join('')}</div>
+    </section>` : `<section class="card"><div class="empty-text">Belum ada ${word} di ${monthLabel(month)}.</div></section>`}
+    <p class="section-note">Perbandingan memakai data ${monthLabel(prev)}. Penyesuaian saldo dan transfer tidak dihitung.</p>`;
+}
+function bindAnalysis() {
+  const view = $('#view');
+  view.onclick = (e) => {
+    const t = e.target.closest('[data-an-type], [data-seg-pick], .donut-seg');
+    if (!t) return;
+    if (t.dataset.anType) { pageAnalysis.type = t.dataset.anType; render(); return; }
+    const i = t.dataset.segPick ?? t.dataset.seg;
+    const list = catTotals(month, pageAnalysis.type || 'out');
+    const x = list[+i];
+    if (!x) return;
+    const already = $(`.donut-seg[data-seg="${i}"]`, view)?.classList.contains('focus');
+    $$('.donut-seg', view).forEach((s) => { s.classList.toggle('dim', !already && s.dataset.seg !== String(i)); s.classList.toggle('focus', !already && s.dataset.seg === String(i)); });
+    $$('.lg-row', view).forEach((r) => r.classList.toggle('on', !already && r.dataset.segPick === String(i)));
+    const total = list.reduce((a, y) => a + y.amount, 0);
+    $('[data-dc-label]', view).textContent = already ? (pageAnalysis.type === 'in' ? 'Total masuk' : 'Total keluar') : x.name;
+    $('[data-dc-value]', view).textContent = already ? rpShort(total) : rpShort(x.amount);
+  };
+}
+
+// jam transaksi dicatat (mis. 14.20)
+function txTime(t) {
+  return new Date(t.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+// kartu "Hari ini" di halaman Transaksi
+function todayCard() {
+  const d = today();
+  const list = db.transactions.filter((t) => t.date === d);
+  const s = sums(list);
+  const [y, m, dd] = d.split('-').map(Number);
+  const label = new Date(y, m - 1, dd).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+  // rata-rata pengeluaran harian bulan ini sebelum hari ini
+  const before = inMonth(db.transactions, monthKey(d)).filter((t) => t.type === 'out' && t.date < d);
+  const daysBefore = dd - 1;
+  const avg = daysBefore ? before.reduce((a, t) => a + t.amount, 0) / daysBefore : 0;
+  let note = '';
+  if (avg && s.expense) note = s.expense > avg
+    ? `<p class="xs neg">Pengeluaran hari ini ${rp(s.expense - avg)} di atas rata-rata harianmu (${rp(avg)}).</p>`
+    : `<p class="xs pos">Masih hemat: ${rp(avg - s.expense)} di bawah rata-rata harianmu (${rp(avg)}).</p>`;
+  return `<section class="card today-card">
+      <div class="card-head"><h2>Hari ini</h2><span class="sm muted">${label} · ${list.length} transaksi</span></div>
+      <div class="tiles">
+        <div class="tile"><span class="k">Pemasukan</span><span class="v num pos">${rp(s.income)}</span></div>
+        <div class="tile"><span class="k">Pengeluaran</span><span class="v num neg">${rp(s.expense)}</span></div>
+      </div>
+      ${note}
+    </section>`;
+}

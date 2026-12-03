@@ -690,3 +690,54 @@ main::after {
   }
   .nav-add button::after { border-radius: 10px; }
 }
+
+/* =========================================================
+   17. ANALISIS (grafik donat) + RIWAYAT PER HARI
+   ========================================================= */
+.donut { position: relative; flex-shrink: 0; animation: donutIn .8s var(--spring, ease) both; }
+.donut svg { width: 100%; height: 100%; display: block; }
+.donut-seg { transition: opacity .25s, stroke-width .25s; cursor: pointer; }
+.donut-seg.dim { opacity: .25; }
+.donut-seg.focus { stroke-width: 28; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 26%; pointer-events: none; }
+.donut-center span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; line-height: 1.2; }
+.donut-center b { font-size: 20px; font-weight: 800; }
+.donut-big { display: flex; justify-content: center; padding: 6px 0; }
+.donut-big .donut-center b { font-size: 26px; }
+@keyframes donutIn { from { opacity: 0; transform: rotate(-90deg) scale(.7); } to { opacity: 1; transform: none; } }
+
+.donut-row { display: flex; align-items: center; gap: 16px; }
+.legend-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lg { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.lg i, .lg-row i { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.lg span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insight-line { font-size: 13px; color: var(--muted); }
+.insight-line b { color: var(--text); }
+
+.legend-full { display: flex; flex-direction: column; }
+.lg-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 6px;
+  background: none; border: none; border-top: 1px solid var(--glass-line, var(--line)); color: inherit; text-align: left;
+  border-radius: 8px; transition: background .2s;
+}
+.lg-row:first-child { border-top: none; }
+.lg-row.on { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.lg-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; font-size: 14px; }
+.lg-name small { font-weight: 500; font-size: 12px; color: var(--muted); }
+.chg { font-weight: 700; margin-left: 6px; }
+.insights { display: flex; flex-direction: column; gap: 10px; }
+.insights p { font-size: 14px; line-height: 1.5; padding-left: 12px; border-left: 2px solid var(--accent); color: var(--muted); }
+.insights b { color: var(--text); }
+
+/* riwayat: pemisah per hari yang lebih jelas */
+.tx-day {
+  align-items: center; text-transform: none; letter-spacing: normal;
+  padding: 16px 2px 8px; color: var(--text);
+}
+.tx-date { display: flex; align-items: center; gap: 10px; }
+.tx-date b { font-size: 28px; line-height: 1; font-weight: 800; color: var(--text); }
+.tx-date span { font-size: 11px; line-height: 1.25; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+.tx-date em { font-style: normal; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); }
+.tx-day-sum { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; font-weight: 700; }
+.today-card .tile .v { font-size: 20px; }
+.tx .a .tx-time { display: block; font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; }
